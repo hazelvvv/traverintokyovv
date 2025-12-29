@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>東京 2026 行程詳列版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #fcfaf7; margin: 0; overflow-x: hidden; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .tab-active { color: #9d81ba !important; font-weight: 900; }
+        .content-up { margin-top: -35px; border-radius: 40px 40px 0 0; background: #fcfaf7; position: relative; z-index: 10; padding: 30px 20px; min-height: 85vh; padding-bottom: 120px; }
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: white; height: 75px; display: flex; justify-content: space-around; align-items: center; z-index: 5000; box-shadow: 0 -5px 20px rgba(0,0,0,0.05); padding-bottom: env(safe-area-inset-bottom); }
+        .fab-plus { position: fixed; bottom: 100px; right: 25px; width: 60px; height: 60px; background: #9d81ba; border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center; z-index: 4000; box-shadow: 0 10px 20px rgba(157, 129, 186, 0.4); border: 4px solid white; cursor: pointer; }
+        .day-btn-active { background-color: #9d81ba; color: white; border-color: #9d81ba; }
+        
+        /* 雪花 */
+        #snow-layer { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1; }
+        .snow-dot { position: absolute; top: -10px; background: white; border-radius: 50%; opacity: 0.7; animation: fall linear infinite; }
+        @keyframes fall {
+            0% { transform: translateY(0) translateX(0); opacity: 0; }
+            10% { opacity: 0.8; }
+            90% { opacity: 0.8; }
+            100% { transform: translateY(110vh) translateX(30px); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="max-w-md mx-auto shadow-2xl relative">
+
+<div id="snow-layer"></div>
+
+<div id="app">
+    <header class="relative h-[220px] w-full overflow-hidden">
+        <img src="https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=800&q=80" class="w-full h-full object-cover">
+        <div class="absolute inset-0 bg-black/30"></div>
+        <div class="absolute bottom-12 left-8 text-white">
+            <h1 class="text-4xl font-black tracking-tight uppercase">Tokyo 2026</h1>
+            <p class="text-[10px] tracking-[0.2em] opacity-80 uppercase font-bold">Winter Magic Trip</p>
+        </div>
+    </header>
+
+    <main class="content-up">
+        <div v-if="currentTab === 'itinerary'">
+            <div class="flex space-x-2 overflow-x-auto mb-6 hide-scrollbar">
+                <button v-for="day in days" :key="day.id" @click="selectedDay = day.id" 
+                    :class="selectedDay === day.id ? 'day-btn-active font-black' : 'bg-white text-gray-400 font-bold'" 
+                    class="flex-shrink-0 w-14 py-3 rounded-2xl flex flex-col items-center border border-gray-100 transition-all">
+                    <span class="text-[8px] mb-1 uppercase">{{ day.weekday }}</span>
+                    <span class="text-lg">{{ day.date }}</span>
+                </button>
+            </div>
+
+            <div class="space-y-6">
+                <div v-for="item in filteredItinerary" :key="item.id" class="bg-white rounded-[25px] p-6 border-l-[8px] border-l-[#9d81ba] shadow-sm">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-[10px] font-black text-[#9d81ba] bg-purple-50 px-3 py-1 rounded-full uppercase">{{ item.category }}</span>
+                        <a :href="'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(item.name)" target="_blank" class="text-gray-300">
+                            <i data-lucide="map-pin" class="w-5 h-5"></i>
+                        </a>
+                    </div>
+                    <h4 class="text-xl font-black text-gray-800 mb-2">{{ item.name }}</h4>
+                    <p class="text-sm text-gray-500 leading-relaxed mb-4">{{ item.remark }}</p>
+                    
+                    <div v-if="item.transport" class="bg-gray-50 rounded-xl p-4 flex items-start gap-3 border border-gray-100">
+                        <div class="bg-[#9d81ba] p-1.5 rounded-lg text-white mt-0.5">
+                            <i data-lucide="train" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-tighter mb-0.5">交通資訊</p>
+                            <p class="text-xs font-bold text-gray-700">{{ item.transport }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div v-if="currentTab === 'info'" class="space-y-6">
+            <h3 class="text-xl font-black text-gray-800">匯率換算</h3>
+            <div class="bg-white p-6 rounded-[35px] border border-gray-100 shadow-sm">
+                <div class="mb-6">
+                    <p class="text-[10px] font-bold text-gray-400 mb-2 uppercase">設定目前匯率 (1 JPY = ? TWD)</p>
+                    <input v-model.number="currentRate" type="number" step="0.0001" class="w-full text-xl font-bold bg-purple-50 text-[#9d81ba] p-4 rounded-2xl outline-none">
+                </div>
+                <div class="mb-6">
+                    <p class="text-[10px] font-bold text-gray-400 mb-2 uppercase">輸入日幣 (JPY)</p>
+                    <input v-model="jpyInput" type="number" class="w-full text-4xl font-black bg-gray-50 p-6 rounded-3xl outline-none" placeholder="0">
+                </div>
+                <div class="bg-[#9d81ba] p-8 rounded-[30px] text-center text-white">
+                    <p class="text-xs font-bold opacity-70">台幣估算 (TWD)</p>
+                    <p class="text-5xl font-black mt-2">NT$ {{ (jpyInput * currentRate).toLocaleString(undefined, {maximumFractionDigits: 0}) }}</p>
+                </div>
+            </div>
+        </div>
+
+        <div v-if="currentTab === 'shopping'" class="space-y-3">
+            <h3 class="text-xl font-black">購物清單</h3>
+            <div v-for="(item, idx) in shoppingList" :key="idx" class="bg-white p-5 rounded-2xl flex justify-between items-center border border-gray-100 shadow-sm">
+                <span class="font-bold text-gray-700">{{ item.name }}</span>
+                <button @click="removeItem(idx, 'shopping')" class="text-red-100 p-2"><i data-lucide="trash-2" class="w-6 h-6"></i></button>
+            </div>
+        </div>
+
+        <div v-if="currentTab === 'expenses'" class="space-y-4">
+            <div class="bg-gray-800 p-8 rounded-[35px] text-white shadow-lg mb-4">
+                <p class="text-xs opacity-50 font-bold uppercase">Total JPY Spent</p>
+                <p class="text-4xl font-black mt-1">¥ {{ totalExpenses.toLocaleString() }}</p>
+            </div>
+            <div v-for="(ex, idx) in expenses" :key="idx" class="bg-white p-5 rounded-2xl flex justify-between items-center border border-gray-100">
+                <div>
+                    <p class="font-bold text-gray-700">{{ ex.name }}</p>
+                    <p class="text-sm font-black text-[#9d81ba]">¥ {{ ex.amount.toLocaleString() }}</p>
+                </div>
+                <button @click="removeItem(idx, 'expenses')" class="text-red-100 p-2"><i data-lucide="trash-2" class="w-6 h-6"></i></button>
+            </div>
+        </div>
+
+        <div v-if="currentTab === 'memo'" class="space-y-6">
+            <h3 class="text-xl font-black text-gray-800">隨手筆記</h3>
+            <div v-for="day in days" :key="day.id" class="bg-white p-5 rounded-[25px] border border-gray-100">
+                <p class="font-black text-[#9d81ba] mb-3 text-sm">1/{{ day.date }} ({{ day.weekday }})</p>
+                <textarea v-model="memos[day.id]" class="w-full bg-gray-50 rounded-xl p-4 text-sm outline-none h-32" placeholder="輸入內容..."></textarea>
+            </div>
+        </div>
+    </main>
+
+    <div v-if="currentTab === 'shopping' || currentTab === 'expenses'" @click="showModal = true" class="fab-plus"><i data-lucide="plus" class="w-8 h-8 stroke-[3px]"></i></div>
+
+    <nav class="bottom-nav">
+        <button v-for="tab in tabs" @click="currentTab = tab.id" :class="currentTab === tab.id ? 'tab-active' : 'text-gray-300'" class="flex flex-col items-center">
+            <i :data-lucide="tab.icon" class="w-6 h-6 mb-1"></i>
+            <span class="text-[9px] font-black uppercase">{{ tab.label }}</span>
+        </button>
+    </nav>
+
+    <div v-if="showModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[10000] flex items-end">
+        <div class="bg-white w-full rounded-t-[40px] p-8 pb-12 shadow-2xl">
+            <div class="flex justify-between items-center mb-8"><h3 class="font-black text-2xl">新增項目</h3><button @click="showModal = false" class="text-gray-300"><i data-lucide="x"></i></button></div>
+            <input v-model="form.name" class="w-full p-5 bg-gray-50 rounded-2xl mb-4 font-bold outline-none border-2 border-transparent focus:border-[#9d81ba]" placeholder="標題">
+            <input v-if="currentTab === 'expenses'" v-model.number="form.amount" type="number" class="w-full p-5 bg-gray-50 rounded-2xl mb-8 font-black outline-none border-2 border-transparent focus:border-[#9d81ba]" placeholder="金額 (JPY)">
+            <button @click="saveForm" class="w-full bg-[#9d81ba] text-white py-5 rounded-2xl font-black text-xl">完成並儲存</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const { createApp, ref, computed, onMounted, watch, nextTick } = Vue;
+
+createApp({
+    setup() {
+        const currentTab = ref('itinerary');
+        const selectedDay = ref(1);
+        const jpyInput = ref(0);
+        const currentRate = ref(JSON.parse(localStorage.getItem('v15_rate')) || 0.2015);
+        const showModal = ref(false);
+        const form = ref({ name: '', amount: '' });
+
+        const tabs = [{ id:'itinerary', icon:'map', label:'行程' }, { id:'info', icon:'refresh-ccw', label:'匯率' }, { id:'shopping', icon:'shopping-bag', label:'購物' }, { id:'expenses', icon:'wallet', label:'花費' }, { id:'memo', icon:'edit-3', label:'備忘' }];
+        const days = [{ id:1, date:'08', weekday:'Thu' }, { id:2, date:'09', weekday:'Fri' }, { id:3, date:'10', weekday:'Sat' }, { id:4, date:'11', weekday:'Sun' }, { id:5, date:'12', weekday:'Mon' }, { id:6, date:'13', weekday:'Tue' }];
+
+        // 重新拆分後的詳細行程資料
+        const defaultData = [
+            // Day 1
+            { id: 101, dayId: 1, category: '交通', name: 'BR198 航班', remark: '08:30 起飛 → 12:30 抵達成田 (NRT)', transport: '抵達後前往京成電鐵櫃檯購買 Skyliner 票券' },
+            { id: 102, dayId: 1, category: '住宿', name: '上野飯店入住', remark: '辦理 Check-in 或寄放行李', transport: '成田機場搭乘 Skyliner 直達上野站 (約 41 分鐘)' },
+            { id: 103, dayId: 1, category: '購物', name: '銀座', remark: 'Uniqlo 全球旗艦店、世界堂、3coins', transport: '上野搭乘銀座線 (黃色) 直達「銀座站」' },
+            { id: 104, dayId: 1, category: '購物', name: '澀谷', remark: 'Line Friend (BT21)、澀谷 109', transport: '銀座線搭到底即可抵達「澀谷站」' },
+            
+            // Day 2
+            { id: 201, dayId: 2, category: '購物', name: '木更津三井 Outlet', remark: '全日本最大 Outlet，專注採買國際精品與運動品牌', transport: '東京車站八重洲口「高速巴士 2 號乘車處」搭乘直達巴士' },
+            { id: 202, dayId: 2, category: '購物', name: '東京車站地下街', remark: '逛 GRANSTA 或一番街採買伴手禮', transport: '從 Outlet 搭乘巴士回到東京車站後步行' },
+            
+            // Day 3
+            { id: 301, dayId: 3, category: '景點', name: '小網神社', remark: '洗錢求財、求好運，建議清晨前往避免排隊', transport: '日比谷線「人形町站」A2 出口步行 5 分鐘' },
+            { id: 302, dayId: 3, category: '景點', name: '淺草雷門/仲見世通', remark: '巨型和服 Kitty 拍照、買小吃', transport: '搭乘淺草線或銀座線至「淺草站」' },
+            { id: 303, dayId: 3, category: '購物', name: '澀谷 LOFT/PARCO', remark: '精緻雜貨與任天堂商店', transport: '銀座線「淺草」直達「澀谷」' },
+            
+            // Day 4
+            { id: 401, dayId: 4, category: '景點', name: '新大久保', remark: '參拜媽祖廟、皆中神社 (求勝運/偏財)', transport: 'JR 山手線「新大久保站」' },
+            { id: 402, dayId: 4, category: '購物', name: '新宿', remark: 'Kiddy Land、迪士尼旗艦店、藥妝店大採購', transport: '從新大久保步行 10-15 分鐘或搭 JR 一站至「新宿站」' },
+            { id: 403, dayId: 4, category: '景點', name: '六本木 Midtown', remark: '泰亨廣告巡禮、欣賞冬季燈飾', transport: '都營大江戶線「新宿站」直達「六本木站」' },
+            
+            // Day 5
+            { id: 501, dayId: 5, category: '購物', name: '池袋吉伊卡哇PARK+太陽城', remark: '10點前到達', transport: 'JR 山手線至「池袋站」' },
+            { id: 502, dayId: 5, category: '景點', name: '川越小江戶', remark: '冰川神社 、時之鐘、藏造老街', transport: '池袋搭乘東武東上線「川越特急」約 30 分鐘' },
+            
+            // Day 6
+            { id: 601, dayId: 6, category: '購物', name: '上野阿美橫丁', remark: '最後採買', transport: '上野站步行即可抵達' },
+            { id: 602, dayId: 6, category: '美食', name: '上野 HARBS', remark: '11:00 開始排隊，品嚐水果千層蛋糕', transport: '上野站旁百貨內' },
+            { id: 603, dayId: 6, category: '交通', name: 'BR195 返台航班', remark: '20:00 成田起飛 → 23:25 抵達桃園', transport: '提前 3 小時從上野搭 Skyliner 前往成田機場' }
+        ];
+
+        const itineraries = ref(JSON.parse(localStorage.getItem('v15_i')) || defaultData);
+        const memos = ref(JSON.parse(localStorage.getItem('v15_m')) || { 1:'', 2:'', 3:'', 4:'', 5:'', 6:'' });
+        const shoppingList = ref(JSON.parse(localStorage.getItem('v15_s')) || []);
+        const expenses = ref(JSON.parse(localStorage.getItem('v15_e')) || []);
+
+        watch([itineraries, memos, shoppingList, expenses, currentRate, currentTab], () => {
+            localStorage.setItem('v15_i', JSON.stringify(itineraries.value));
+            localStorage.setItem('v15_m', JSON.stringify(memos.value));
+            localStorage.setItem('v15_s', JSON.stringify(shoppingList.value));
+            localStorage.setItem('v15_e', JSON.stringify(expenses.value));
+            localStorage.setItem('v15_rate', JSON.stringify(currentRate.value));
+            nextTick(() => lucide.createIcons());
+        }, { deep: true });
+
+        const filteredItinerary = computed(() => itineraries.value.filter(i => i.dayId === selectedDay.value));
+        const totalExpenses = computed(() => expenses.value.reduce((s, i) => s + (Number(i.amount) || 0), 0));
+
+        const removeItem = (idx, type) => {
+            if (type === 'shopping') shoppingList.value.splice(idx, 1);
+            else expenses.value.splice(idx, 1);
+        };
+
+        const saveForm = () => {
+            if (!form.value.name) return;
+            if (currentTab.value === 'shopping') shoppingList.value.push({ name: form.value.name });
+            else expenses.value.push({ name: form.value.name, amount: form.value.amount || 0 });
+            form.value = { name: '', amount: '' };
+            showModal.value = false;
+        };
+
+        onMounted(() => {
+            lucide.createIcons();
+            const layer = document.getElementById('snow-layer');
+            for (let i = 0; i < 40; i++) {
+                const s = document.createElement('div');
+                s.className = 'snow-dot';
+                const size = Math.random() * 5 + 2 + 'px';
+                s.style.width = size; s.style.height = size;
+                s.style.left = Math.random() * 100 + 'vw';
+                s.style.animationDuration = Math.random() * 4 + 6 + 's';
+                s.style.animationDelay = Math.random() * 5 + 's';
+                layer.appendChild(s);
+            }
+        });
+        
+        return { currentTab, selectedDay, days, filteredItinerary, jpyInput, currentRate, shoppingList, expenses, totalExpenses, memos, tabs, showModal, form, saveForm, removeItem };
+    }
+}).mount('#app');
+</script>
+</body>
+</html>
